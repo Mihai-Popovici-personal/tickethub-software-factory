@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.db import init_db
+from app.routers.events import router as events_router
 from app.routers.pages import router as pages_router
 
 
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
         }
 
     application.include_router(pages_router)
+    application.include_router(events_router)
 
     return application
 

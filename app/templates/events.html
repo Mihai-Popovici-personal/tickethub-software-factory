@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Upcoming Campus Events — {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+<style>
+  .events-header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+  .events-header h1 {
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.75rem;
+    color: #ffffff;
+  }
+  .events-header p {
+    color: var(--muted);
+    font-size: 1.1rem;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  .events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.5rem;
+    align-items: stretch;
+  }
+  .event-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .event-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .event-card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .event-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .event-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0.5rem 0 0.75rem;
+    line-height: 1.35;
+    color: var(--text);
+  }
+  .event-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .event-meta-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .event-meta-icon {
+    flex-shrink: 0;
+    line-height: 1.4;
+  }
+  .event-meta-text {
+    line-height: 1.4;
+  }
+  .event-description {
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.55;
+    margin: 0 0 1.25rem;
+    flex-grow: 1;
+    white-space: normal;
+  }
+  .event-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .event-capacity {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1.5rem;
+  }
+  .empty-state h2 {
+    font-size: 1.5rem;
+    margin: 0 0 0.75rem;
+  }
+  .empty-state p {
+    color: var(--muted);
+    max-width: 480px;
+    margin: 0 auto 1.5rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="events-header" aria-label="Page Header">
+  <div style="margin-bottom: 0.75rem;">
+    <span class="badge">Campus Schedule</span>
+  </div>
+  <h1>Upcoming Campus Events</h1>
+  <p>Discover academic lectures, student performances, athletic games, and campus activities.</p>
+</section>
+
+{% if events %}
+<div class="events-grid" data-testid="events-grid">
+  {% for event in events %}
+  <article class="card event-card" data-testid="event-card">
+    <div class="event-card-body">
+      <div class="event-card-top">
+        <span class="badge event-category">{{ event.category }}</span>
+      </div>
+      <h2 class="event-title">{{ event.title }}</h2>
+      <div class="event-meta">
+        <div class="event-meta-item event-datetime">
+          <span class="event-meta-icon" aria-hidden="true">📅</span>
+          <span class="event-meta-text"><time datetime="{{ event.date_time }}">{{ event.date_time }}</time></span>
+        </div>
+        <div class="event-meta-item event-location">
+          <span class="event-meta-icon" aria-hidden="true">📍</span>
+          <span class="event-meta-text">{{ event.location }}</span>
+        </div>
+      </div>
+      <p class="event-description">{{ event.description }}</p>
+    </div>
+    <div class="event-card-footer">
+      <span class="event-capacity">Capacity: {{ event.capacity }} passes</span>
+      <a href="/events" class="btn btn-primary btn-sm">Reserve Pass</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-state" data-testid="empty-events-state">
+  <h2>No Upcoming Events Found</h2>
+  <p>There are no published campus events scheduled right now. Check back soon for new announcements!</p>
+  <a href="/" class="btn btn-secondary">Return Home</a>
+</div>
+{% endif %}
+{% endblock %}
