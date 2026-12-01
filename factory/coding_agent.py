@@ -172,7 +172,7 @@ def generate_and_verify(
     last_model = ""
     feedback = ""
     last_plan: dict[str, Any] = {}
-    written_files: list[str] = []
+    all_written_files: set[str] = set()
 
     for attempt in range(1, MAX_REPAIR_ATTEMPTS + 2):
         repo_context = collect_repo_context(root)
@@ -202,13 +202,20 @@ def generate_and_verify(
         total_output_tokens += resp.output_tokens
 
         plan = parse_json_response(resp.text)
-        written_files = apply_generated_files(plan.get("files", []), root=root)
+        attempt_files = apply_generated_files(plan.get("files", []), root=root)
+        all_written_files.update(attempt_files)
         last_plan = plan
 
         ok, check_output = run_local_checks(root=root)
         if ok:
             print(f"Local ruff + pytest PASSED on attempt {attempt}.")
-            return last_plan, written_files, last_model, total_prompt_tokens, total_output_tokens
+            return (
+                last_plan,
+                sorted(all_written_files),
+                last_model,
+                total_prompt_tokens,
+                total_output_tokens,
+            )
 
         print(f"Attempt {attempt} failed local checks; retrying...\n{check_output[:1000]}")
         feedback = check_output[:4000]
@@ -265,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
 
         # Push using least-privilege token to feature branch (protected main is rejected by GitHub)
         remote_url = f"https://x-access-token:{token}@github.com/{repo}.git"
-        run_git(["push", "--force-with-lease", remote_url, f"HEAD:refs/heads/{branch}"])
+        run_git(["push", "--force", remote_url, f"HEAD:refs/heads/{branch}"])
 
         pr_title = str(plan.get("pr_title") or f"feat: {issue_title}").strip()
         pr_body = (
