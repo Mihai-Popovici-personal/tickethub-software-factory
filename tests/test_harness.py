@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import io
+import json
+import urllib.error
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from factory import llm_client
 from factory.audit import append_jsonl, build_event, format_markdown_table, load_events
 from factory.check_pins import check_python_version, check_requirements_file, check_workflows
 from factory.coding_agent import validate_write_path
@@ -100,3 +105,102 @@ def test_audit_log_records_who_what_when_ticket(tmp_path: Path) -> None:
     assert loaded[0]["ticket"] == "#1"
     assert loaded[0]["when"].endswith("+00:00")
     assert "coding-agent" in format_markdown_table(loaded)
+
+
+class _FakeSSEResponse:
+    def __init__(self, chunks: list[dict[str, Any]]) -> None:
+        lines = []
+        for chunk in chunks:
+            lines.append(f"data: {json.dumps(chunk)}\r\n".encode())
+            lines.append(b"\r\n")
+        self._lines = lines
+
+    def __enter__(self) -> _FakeSSEResponse:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def __iter__(self) -> Any:
+        return iter(self._lines)
+
+
+def test_call_gemini_retries_on_timeout_and_parses_sse(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder-not-a-real-key")
+    monkeypatch.setattr(llm_client.time, "sleep", lambda _: None)
+
+    calls = {"count": 0}
+
+    def fake_urlopen(req: Any, timeout: int) -> _FakeSSEResponse:
+        calls["count"] += 1
+        assert timeout == 300
+        assert "streamGenerateContent?alt=sse" in req.full_url
+        if calls["count"] == 1:
+            raise TimeoutError("The read operation timed out")
+        return _FakeSSEResponse(
+            [
+                {
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {"text": "internal thought", "thought": True},
+                                    {"text": '{"ok": '},
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "candidates": [{"content": {"parts": [{"text": "true}"}]}}],
+                    "usageMetadata": {"promptTokenCount": 42, "candidatesTokenCount": 7},
+                },
+            ]
+        )
+
+    monkeypatch.setattr(llm_client.urllib.request, "urlopen", fake_urlopen)
+
+    resp = llm_client.call_gemini(
+        system_instruction="sys",
+        user_prompt="user",
+        model="gemini-2.5-flash",
+    )
+    assert calls["count"] == 2
+    assert resp.text == '{"ok": true}'
+    assert resp.prompt_tokens == 42
+    assert resp.output_tokens == 7
+
+
+def test_call_gemini_retries_503_but_fails_fast_on_400(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder-not-a-real-key")
+    monkeypatch.setattr(llm_client.time, "sleep", lambda _: None)
+
+    calls = {"count": 0}
+
+    def fake_urlopen_503(req: Any, timeout: int) -> _FakeSSEResponse:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "Unavailable", hdrs=None, fp=io.BytesIO(b"overloaded")
+            )
+        return _FakeSSEResponse(
+            [{"candidates": [{"content": {"parts": [{"text": '{"status":"ok"}'}]}}]}]
+        )
+
+    monkeypatch.setattr(llm_client.urllib.request, "urlopen", fake_urlopen_503)
+    resp = llm_client.call_gemini(system_instruction="sys", user_prompt="user")
+    assert calls["count"] == 2
+    assert resp.text == '{"status":"ok"}'
+
+    calls["count"] = 0
+
+    def fake_urlopen_400(req: Any, timeout: int) -> _FakeSSEResponse:
+        calls["count"] += 1
+        raise urllib.error.HTTPError(
+            req.full_url, 400, "Bad Request", hdrs=None, fp=io.BytesIO(b"invalid argument")
+        )
+
+    monkeypatch.setattr(llm_client.urllib.request, "urlopen", fake_urlopen_400)
+    with pytest.raises(RuntimeError, match="HTTP 400"):
+        llm_client.call_gemini(system_instruction="sys", user_prompt="user", max_retries=3)
+    assert calls["count"] == 1
