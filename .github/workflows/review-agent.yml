@@ -1,0 +1,81 @@
+name: Review Agent
+
+on:
+  workflow_run:
+    workflows: ["CI Pipeline"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull Request number to review with fresh context"
+        required: true
+        type: string
+
+# Least privilege: deny everything by default
+permissions: {}
+
+jobs:
+  review:
+    name: fresh-context-agent-review
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    # Least privilege: Review Agent has READ-ONLY code access; it cannot push commits
+    # and cannot read production environment secrets.
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    outputs:
+      audit_json: ${{ steps.run_reviewer.outputs.event }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up pinned Python 3.12.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version-file: .python-version
+
+      - name: Run independent Review Agent (fresh context)
+        id: run_reviewer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          PR_NUM: ${{ github.event.inputs.pr_number || github.event.workflow_run.pull_requests[0].number || '' }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || '' }}
+        run: |
+          set -euo pipefail
+          ARGS=(--audit-out /tmp/audit_event.json)
+          if [ -n "${PR_NUM}" ]; then
+            ARGS+=(--pr "${PR_NUM}")
+          elif [ -n "${HEAD_SHA}" ]; then
+            ARGS+=(--head-sha "${HEAD_SHA}")
+          fi
+          python -m factory.review_agent "${ARGS[@]}"
+          echo "event=$(cat /tmp/audit_event.json)" >> "$GITHUB_OUTPUT"
+
+  audit-record:
+    name: record-audit-log
+    needs: review
+    if: always() && needs.review.outputs.audit_json != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up pinned Python 3.12.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version-file: .python-version
+
+      - name: Append review-agent event to audit-log branch
+        env:
+          AUDIT_EVENT_JSON: ${{ needs.review.outputs.audit_json }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m factory.record_audit_branch

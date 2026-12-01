@@ -1,0 +1,83 @@
+name: Planning Agent
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      wish_text:
+        description: "Product Owner wish to turn into a ticket"
+        required: true
+        type: string
+      mark_agent_ready:
+        description: "Automatically apply agent-ready label to trigger the Coding Agent"
+        required: false
+        default: false
+        type: boolean
+
+# Least privilege: deny everything by default
+permissions: {}
+
+jobs:
+  plan:
+    name: convert-wish-to-ticket
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'wish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      audit_json: ${{ steps.run_planner.outputs.event }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up pinned Python 3.12.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version-file: .python-version
+
+      - name: Run Planning Agent
+        id: run_planner
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          WISH_ISSUE: ${{ github.event.issue.number || '' }}
+          WISH_TEXT: ${{ github.event.inputs.wish_text || '' }}
+          MARK_READY: ${{ github.event.inputs.mark_agent_ready || 'false' }}
+        run: |
+          set -euo pipefail
+          ARGS=(--audit-out /tmp/audit_event.json)
+          if [ -n "${WISH_ISSUE}" ]; then
+            ARGS+=(--wish-issue "${WISH_ISSUE}")
+          else
+            ARGS+=(--wish-text "${WISH_TEXT}")
+          fi
+          if [ "${MARK_READY}" = "true" ]; then
+            ARGS+=(--ready)
+          fi
+          python -m factory.planner_agent "${ARGS[@]}"
+          echo "event=$(cat /tmp/audit_event.json)" >> "$GITHUB_OUTPUT"
+
+  audit-record:
+    name: record-audit-log
+    needs: plan
+    if: always() && needs.plan.outputs.audit_json != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up pinned Python 3.12.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version-file: .python-version
+
+      - name: Append planner event to audit-log branch
+        env:
+          AUDIT_EVENT_JSON: ${{ needs.plan.outputs.audit_json }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m factory.record_audit_branch

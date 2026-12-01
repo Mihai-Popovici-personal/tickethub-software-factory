@@ -1,0 +1,32 @@
+name: Agent Ticket Contract
+description: Create a structured implementation ticket ready for the Coding Agent.
+title: "[Ticket] "
+labels: ["ticket"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should be built and why.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Concrete, testable checklist items the Coding Agent and Review Agent must satisfy.
+      placeholder: |
+        - [ ] Endpoint GET /api/events returns HTTP 200 with JSON list of events
+        - [ ] Endpoint POST /api/events validates input and returns HTTP 201
+        - [ ] Home page renders upcoming events safely (auto-escaped)
+    validations:
+      required: true
+  - type: dropdown
+    id: threat_model
+    attributes:
+      label: Does this touch accounts, roles, personal data, or external services?
+      options:
+        - "No"
+        - "Yes (add needs-threat-model label)"
+    validations:
+      required: true

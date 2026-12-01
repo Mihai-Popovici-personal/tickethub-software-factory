@@ -1,0 +1,20 @@
+name: Product Owner Wish
+description: Submit a high-level wish for the Planning Agent to convert into a structured ticket.
+title: "[Wish] "
+labels: ["wish"]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: User Wish
+      description: Describe the capability you want in TicketHub.
+      placeholder: As a student, I want to ...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra Context / Constraints
+      description: Any security, data, or UX constraints to keep in mind.
+    validations:
+      required: false
