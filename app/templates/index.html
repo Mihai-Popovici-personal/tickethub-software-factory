@@ -1,88 +1,180 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ app_name }} — Campus Event Pass</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --border: #334155;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-    }
-    .container {
-      max-width: 880px;
-      margin: 0 auto;
-      padding: 2.5rem 1.25rem;
-    }
-    header {
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 1.25rem;
-      margin-bottom: 2rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-    }
-    h1 { margin: 0; font-size: 1.85rem; }
-    .badge {
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 0.25rem 0.7rem;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-    }
-    .muted { color: var(--muted); }
-    code {
-      background: #0b1220;
-      padding: 0.15rem 0.4rem;
-      border-radius: 6px;
-      color: var(--accent);
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>{{ app_name }}</h1>
-        <p class="muted" style="margin: 0.25rem 0 0;">Campus Event Pass · Built &amp; shipped by the SSDLC Software Factory</p>
-      </div>
-      <span class="badge">v{{ app_version }} · {{ app_env }}</span>
-    </header>
+{% extends "base.html" %}
 
-    <section class="card">
-      <h2>Factory Status</h2>
-      <p>
-        This service is deployed through a human-gated CI/CD pipeline. Every product feature is
-        authored by an AI coding agent from a GitHub ticket, verified by automated security &amp;
-        test checks, and reviewed by an independent AI reviewer before human approval.
-      </p>
-      <p class="muted">Health endpoint: <code>GET /health</code></p>
-    </section>
+{% block title %}Welcome to {{ app_name }} — Campus Event Pass{% endblock %}
 
-    <!-- Feature sections added by factory tickets appear below -->
+{% block head_extra %}
+<style>
+  .hero-banner {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 3rem 2rem;
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+  .hero-badge {
+    margin-bottom: 1rem;
+  }
+  .hero-title {
+    font-size: 2.5rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 0 0 1rem;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+  .hero-subtitle {
+    font-size: 1.2rem;
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 1.75rem;
+    line-height: 1.6;
+  }
+  .hero-actions {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .features-section {
+    margin-bottom: 3rem;
+  }
+  .section-header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  .section-header h2 {
+    font-size: 1.75rem;
+    margin: 0 0 0.5rem;
+  }
+  .section-header p {
+    color: var(--muted);
+    margin: 0;
+  }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem;
+  }
+  .feature-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .feature-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .feature-icon {
+    font-size: 2rem;
+    margin-bottom: 0.75rem;
+  }
+  .feature-card h3 {
+    font-size: 1.25rem;
+    margin: 0 0 0.5rem;
+    color: var(--text);
+  }
+  .feature-card p {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin: 0 0 1.25rem;
+    flex: 1;
+  }
+  .feature-card a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .feature-card a:hover {
+    text-decoration: underline;
+  }
+  .cta-section {
+    text-align: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem 1.5rem;
+  }
+  .cta-section h2 {
+    font-size: 1.6rem;
+    margin: 0 0 0.75rem;
+  }
+  .cta-section p {
+    color: var(--muted);
+    max-width: 520px;
+    margin: 0 auto 1.5rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero-banner" aria-label="Welcome Banner">
+  <div class="hero-badge">
+    <span class="badge">Campus Event Pass</span>
   </div>
-</body>
-</html>
+  <h1 class="hero-title">Welcome to {{ app_name }}</h1>
+  <p class="hero-subtitle">
+    Your central hub for campus life. Discover exciting university events, book your entry passes in seconds, and enjoy seamless check-in at the door.
+  </p>
+  <div class="hero-actions">
+    <a href="/events" class="btn btn-primary">Browse Events</a>
+    <a href="#platform-overview" class="btn btn-secondary">Learn How It Works</a>
+  </div>
+</section>
+
+<section id="platform-overview" class="features-section" aria-label="Platform Overview">
+  <div class="section-header">
+    <h2>How TicketHub Works</h2>
+    <p>Everything you need to experience campus events with ease.</p>
+  </div>
+
+  <div class="features-grid">
+    <div class="card feature-card">
+      <div>
+        <div class="feature-icon" aria-hidden="true">📅</div>
+        <h3>Browsing Events</h3>
+        <p>
+          Explore a wide variety of campus activities including student club meetings, academic guest lectures, athletic matches, arts showcases, and campus festivals. Find all event details, schedules, and venue locations in one place.
+        </p>
+      </div>
+      <div>
+        <a href="/events">Browse Events &rarr;</a>
+      </div>
+    </div>
+
+    <div class="card feature-card">
+      <div>
+        <div class="feature-icon" aria-hidden="true">🎟️</div>
+        <h3>Booking Passes</h3>
+        <p>
+          Secure your admission effortlessly. Reserve free or ticketed passes with immediate confirmation. Your digital passes are safely stored and always accessible whenever you need them.
+        </p>
+      </div>
+      <div>
+        <a href="/events">Get a Pass &rarr;</a>
+      </div>
+    </div>
+
+    <div class="card feature-card">
+      <div>
+        <div class="feature-icon" aria-hidden="true">📍</div>
+        <h3>Campus Check-in</h3>
+        <p>
+          Experience smooth, rapid entry at event doors. Show your digital pass or QR ticket at campus venue check-in points for contactless admission verified in real time by event staff.
+        </p>
+      </div>
+      <div>
+        <a href="/events">View Check-in Events &rarr;</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section" aria-label="Get Started">
+  <h2>Ready to Join Campus Events?</h2>
+  <p>Find upcoming campus activities and reserve your ticket in just a few clicks.</p>
+  <a href="/events" class="btn btn-primary">Browse Events Now</a>
+</section>
+{% endblock %}
